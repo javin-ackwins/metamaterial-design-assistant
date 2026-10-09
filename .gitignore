@@ -182,3 +182,4 @@ cython_debug/
 
 data/papers/
 chroma_db/
+data/processed/
