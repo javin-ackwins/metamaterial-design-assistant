@@ -14,3 +14,10 @@ EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 # bge models search better when the *question* gets this prefix.
 # The stored chunks (documents) do not get it.
 QUERY_PROMPT = "Represent this sentence for searching relevant passages: "
+
+# LLM used to write answers (Step 5 onwards).
+# Use the exact model name that worked for you in Step 1 (test_llm.py).
+LLM_MODEL = "gemini-3.8-flash"
+
+# How many chunks the LLM reads for each question
+TOP_K = 6
