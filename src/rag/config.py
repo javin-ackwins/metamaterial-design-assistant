@@ -1,0 +1,16 @@
+"""Shared settings for the RAG system (used by Steps 4, 5 and later)."""
+
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CHUNKS_PATH = PROJECT_ROOT / "data" / "processed" / "chunks.jsonl"
+CHROMA_DIR = PROJECT_ROOT / "chroma_db"
+COLLECTION_NAME = "papers"
+
+# Embedding model: small, fast on a laptop CPU, and strong at retrieval.
+# You can try other models in Step 6 and compare results.
+EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+
+# bge models search better when the *question* gets this prefix.
+# The stored chunks (documents) do not get it.
+QUERY_PROMPT = "Represent this sentence for searching relevant passages: "
