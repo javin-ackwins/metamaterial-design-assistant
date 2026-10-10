@@ -42,6 +42,12 @@ def get_collection():
             raise RuntimeError(
                 "Vector database not found. Build it first: python -m src.rag.build_index"
             )
+        built_with = (_collection.metadata or {}).get("embedding_model")
+        if built_with and built_with != EMBEDDING_MODEL:
+            raise RuntimeError(
+                f"The database was built with '{built_with}' but config.py says "
+                f"'{EMBEDDING_MODEL}'. Rebuild it: python -m src.rag.build_index"
+            )
     return _collection
 
 

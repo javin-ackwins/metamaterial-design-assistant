@@ -9,7 +9,7 @@ COLLECTION_NAME = "papers"
 
 # Embedding model: small, fast on a laptop CPU, and strong at retrieval.
 # You can try other models in Step 6 and compare results.
-EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+EMBEDDING_MODEL = "BAAI/bge-base-en-v1.5"
 
 # bge models search better when the *question* gets this prefix.
 # The stored chunks (documents) do not get it.
