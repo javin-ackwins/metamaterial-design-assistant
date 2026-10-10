@@ -8,7 +8,13 @@ Run from the project root (the folder that contains README.md):
     python src/ingestion/ingest.py
 
 Output:
-    data/processed/chunks.jsonl   -> one chunk per line, in JSON format
+    data/processed/chunks.jsonl        -> one chunk per line, in JSON format
+    data/processed/word_repairs.txt    -> list of repaired words, for checking
+
+Updated in Step 6.3:
+  - headers that contain changing page numbers are now detected
+  - words broken by lost ligatures ("frst" -> "first") are repaired
+  - near-duplicate chunks within a paper are removed
 """
 
 import csv
@@ -16,7 +22,7 @@ import json
 import random
 import re
 import unicodedata
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from pypdf import PdfReader
@@ -37,6 +43,12 @@ OUTPUT_PATH = OUTPUT_DIR / "chunks.jsonl"
 CHUNK_SIZE = 1000      # max characters per chunk (~150-200 words)
 CHUNK_OVERLAP = 200    # characters shared between neighbouring chunks
 MIN_PAGE_CHARS = 100   # pages with less text than this are skipped
+
+# Step 6.3 cleaning switches (set to False to measure each fix separately)
+REPAIR_WORDS = True        # fix words broken by lost ligatures ("frst" -> "first")
+DEDUPLICATE = True         # remove near-duplicate chunks within a paper
+DUPLICATE_THRESHOLD = 0.8  # word-overlap above which two chunks count as duplicates
+REPAIRS_PATH = OUTPUT_DIR / "word_repairs.txt"
 
 # A line that is only a "References" / "Bibliography" heading (optionally numbered)
 REFERENCE_HEADING = re.compile(
@@ -80,12 +92,9 @@ def load_pages(pdf_path):
 
 
 def normalize(text):
-    """Fix ligatures, soft hyphens and symbol codes from some PDF fonts."""
+    """Fix ligatures (e.g. 'ﬁ' -> 'fi') and remove invisible soft hyphens."""
     text = unicodedata.normalize("NFKC", text)
-    text = text.replace("\u00ad", "")
-    text = text.replace("/H20849", "(").replace("/H20850", ")")
-    text = re.sub(r"/H\d{4,5}", " ", text)   # remove other unreadable symbol codes
-    return text
+    return text.replace("\u00ad", "")
 
 
 def drop_references(pages):
@@ -104,17 +113,24 @@ def drop_references(pages):
     return pages, False
 
 
+def header_key(line):
+    """Replace numbers with '#', so '130 S. Taniker / IJSS' and
+    '131 S. Taniker / IJSS' count as the same repeated header."""
+    return re.sub(r"\d+", "#", line.strip())
+
+
 def find_repeated_lines(pages):
     """Find headers/footers: short lines that appear on many pages
-    (journal name, 'Contents lists available at ScienceDirect', etc.)."""
+    (journal name, 'Contents lists available at ScienceDirect', etc.).
+    Returns their header keys (numbers replaced by '#')."""
     if len(pages) < 3:
         return set()
     counts = Counter()
     for page in pages:
-        lines = {line.strip() for line in page.splitlines() if 0 < len(line.strip()) < 100}
-        counts.update(lines)
+        keys = {header_key(line) for line in page.splitlines() if 0 < len(line.strip()) < 100}
+        counts.update(keys)
     threshold = max(3, len(pages) // 2)
-    return {line for line, n in counts.items() if n >= threshold}
+    return {key for key, n in counts.items() if n >= threshold}
 
 
 def clean_page(text, repeated_lines):
@@ -122,7 +138,7 @@ def clean_page(text, repeated_lines):
     kept = []
     for line in text.splitlines():
         s = line.strip()
-        if s in repeated_lines:            # header / footer
+        if header_key(s) in repeated_lines:   # header / footer
             continue
         if re.fullmatch(r"\d{1,4}", s):    # bare page number
             continue
@@ -137,7 +153,80 @@ def clean_page(text, repeated_lines):
 
 
 # ---------------------------------------------------------------------------
-# 3. Main pipeline
+# 3. Repair words broken by lost ligatures (Step 6.3)
+# ---------------------------------------------------------------------------
+# A lost ligature usually leaves only its "f": "fi" -> "f", "ff" -> "f", "ffi" -> "f".
+# So we try re-inserting the missing letters after each "f".
+MISSING_AFTER_F = ["i", "l", "f", "fi", "fl"]
+WORD = re.compile(r"[A-Za-z]+")
+
+
+def build_repair_map(pages_by_paper, max_rare_df=2, min_fix_df=5):
+    """Use the corpus itself as a dictionary.
+
+    df[word] = number of papers that contain the word. A word found in at most
+    `max_rare_df` papers is repaired if re-inserting the letters of a lost
+    ligature after an "f" ("frst" -> "first", "efective" -> "effective"), or
+    turning a leading "t" into "th" ("te" -> "the"), gives a word found in at
+    least `min_fix_df` papers.
+
+    The "th" repair is kept separately and only applied to capitalised words,
+    because the broken "Th" ligature appears at sentence starts ("Te", "Tis"),
+    and this avoids turning real words like "tree" into "three".
+    """
+    df = Counter()
+    for pages in pages_by_paper.values():
+        df.update({w.lower() for page in pages for w in WORD.findall(page)})
+
+    repairs, th_repairs = {}, {}
+    for word, n in df.items():
+        if n > max_rare_df or len(word) < 2:
+            continue
+        candidates = [word[:i + 1] + extra + word[i + 1:]
+                      for i, ch in enumerate(word) if ch == "f"
+                      for extra in MISSING_AFTER_F]
+        if candidates:
+            best = max(candidates, key=lambda c: df.get(c, 0))
+            if df.get(best, 0) >= min_fix_df:
+                repairs[word] = best
+                continue
+        if word.startswith("t") and df.get("th" + word[1:], 0) >= min_fix_df:
+            th_repairs[word] = "th" + word[1:]
+    return repairs, th_repairs, df
+
+
+def apply_repairs(text, repairs, th_repairs):
+    def fix(match):
+        word = match.group(0)
+        new = repairs.get(word.lower())
+        if new is None and word[0].isupper():
+            new = th_repairs.get(word.lower())
+        if new is None:
+            return word
+        return new.capitalize() if word[0].isupper() else new
+    return WORD.sub(fix, text)
+
+
+# ---------------------------------------------------------------------------
+# 4. Remove near-duplicate chunks (Step 6.3)
+# ---------------------------------------------------------------------------
+def shingles(text, size=5):
+    words = text.lower().split()
+    return {" ".join(words[i:i + size]) for i in range(max(1, len(words) - size + 1))}
+
+
+def is_duplicate(text, kept_shingles):
+    """True if `text` overlaps strongly with a chunk already kept from this paper."""
+    s = shingles(text)
+    for other in kept_shingles:
+        overlap = len(s & other) / len(s | other)
+        if overlap >= DUPLICATE_THRESHOLD:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# 5. Main pipeline
 # ---------------------------------------------------------------------------
 def main():
     catalog = load_catalog(CATALOG_PATH)
@@ -159,24 +248,47 @@ def main():
         keep_separator="end",
     )
 
-    all_chunks = []
+    # Load every paper first: the word repair needs the whole corpus
+    pages_by_paper = {}
     for pdf_path in pdf_files:
-        meta = catalog.get(pdf_path.name, {})
         try:
-            pages = [normalize(p) for p in load_pages(pdf_path)]
+            pages_by_paper[pdf_path] = [normalize(p) for p in load_pages(pdf_path)]
         except Exception as e:
             print(f"  FAILED  {pdf_path.name}: {e}")
-            continue
+
+    repairs, th_repairs = {}, {}
+    if REPAIR_WORDS:
+        repairs, th_repairs, df = build_repair_map(pages_by_paper)
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        with open(REPAIRS_PATH, "w", encoding="utf-8") as f:
+            for word, new in sorted(repairs.items()):
+                f.write(f"{word} -> {new}\n")
+            for word, new in sorted(th_repairs.items()):
+                f.write(f"{word.capitalize()} -> {new.capitalize()}   (capitalised only)\n")
+        print(f"Word repair: {len(repairs) + len(th_repairs)} broken words found "
+              f"(full list in {REPAIRS_PATH.relative_to(PROJECT_ROOT)})\n")
+
+    all_chunks = []
+    total_duplicates = 0
+    for pdf_path, pages in pages_by_paper.items():
+        meta = catalog.get(pdf_path.name, {})
+        if repairs or th_repairs:
+            pages = [apply_repairs(p, repairs, th_repairs) for p in pages]
 
         pages, found_refs = drop_references(pages)
         repeated = find_repeated_lines(pages)
 
-        paper_chunks = 0
+        paper_chunks, duplicates, kept_shingles = 0, 0, []
         for page_num, raw_text in enumerate(pages, start=1):
             text = clean_page(raw_text, repeated)
             if len(text) < MIN_PAGE_CHARS:
                 continue
             for n, piece in enumerate(splitter.split_text(text)):
+                if DEDUPLICATE:
+                    if is_duplicate(piece, kept_shingles):
+                        duplicates += 1
+                        continue
+                    kept_shingles.append(shingles(piece))
                 all_chunks.append({
                     "chunk_id": f"{pdf_path.stem}_p{page_num}_c{n}",
                     "text": piece,
@@ -189,9 +301,18 @@ def main():
                     "page": page_num,
                 })
                 paper_chunks += 1
+        total_duplicates += duplicates
 
-        note = "" if found_refs else "   (no 'References' heading found - check this one)"
+        notes = []
+        if duplicates:
+            notes.append(f"{duplicates} duplicates removed")
+        if not found_refs:
+            notes.append("no 'References' heading found - check this one")
+        note = f"   ({'; '.join(notes)})" if notes else ""
         print(f"  OK  {pdf_path.name}: {len(pages)} pages -> {paper_chunks} chunks{note}")
+
+    if DEDUPLICATE:
+        print(f"\nDuplicates removed in total: {total_duplicates}")
 
     # Save: one JSON object per line
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
