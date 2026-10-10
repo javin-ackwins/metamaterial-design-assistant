@@ -21,3 +21,10 @@ LLM_MODEL = "gemini-3.8-flash"
 
 # How many chunks the LLM reads for each question
 TOP_K = 6
+
+# Retrieval diversity (Step 6.3)
+# Maximum chunks one paper may contribute to the results.
+# None = no limit (the baseline behaviour).
+MAX_PER_PAPER = 2
+# How many candidates to fetch before applying the per-paper limit
+CANDIDATES = 30

@@ -6,6 +6,7 @@ checks whether the papers you marked as correct were found.
 
 Run from the project root:
     python -m src.eval.eval_retrieval --label baseline
+    python -m src.eval.eval_retrieval --label max2 --max-per-paper 2
 
 Metrics (all at k = number of chunks retrieved):
   Hit@3 / Hit@k  - % of questions where a correct paper appears in the top 3 / top k
@@ -22,7 +23,7 @@ import argparse
 import csv
 from datetime import datetime
 
-from src.rag.config import EMBEDDING_MODEL, PROJECT_ROOT, TOP_K
+from src.rag.config import EMBEDDING_MODEL, MAX_PER_PAPER, PROJECT_ROOT, TOP_K
 from src.rag.retriever import search
 
 EVAL_PATH = PROJECT_ROOT / "data" / "eval" / "eval_set.csv"
@@ -59,10 +60,10 @@ def load_eval_set():
     return questions
 
 
-def evaluate(questions, k):
+def evaluate(questions, k, max_per_paper):
     results = []
     for q in questions:
-        hits = search(q["question"], k=k)
+        hits = search(q["question"], k=k, max_per_paper=max_per_paper)
         retrieved = [h["source"] for h in hits]
         expected = set(q["expected"])
 
@@ -93,22 +94,38 @@ def summarize(results, k):
     }
 
 
-def log_experiment(label, k, n, metrics):
+LOG_HEADER = ["date", "label", "embedding_model", "k", "questions",
+              "hit@3", "hit@k", "mrr", "recall", "papers_per_query", "max_per_paper"]
+
+
+def log_experiment(label, k, n, metrics, max_per_paper):
+    # Older logs lack the max_per_paper column: rewrite them with the new header
+    if LOG_PATH.exists():
+        with open(LOG_PATH, newline="", encoding="utf-8") as f:
+            rows = list(csv.reader(f))
+        if rows and rows[0] != LOG_HEADER:
+            with open(LOG_PATH, "w", newline="", encoding="utf-8") as f:
+                writer = csv.writer(f)
+                writer.writerow(LOG_HEADER)
+                for row in rows[1:]:
+                    writer.writerow(row + ["none"] * (len(LOG_HEADER) - len(row)))
+
     new_file = not LOG_PATH.exists()
     with open(LOG_PATH, "a", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         if new_file:
-            writer.writerow(["date", "label", "embedding_model", "k", "questions",
-                             "hit@3", "hit@k", "mrr", "recall", "papers_per_query"])
+            writer.writerow(LOG_HEADER)
         values = list(metrics.values())
         writer.writerow([datetime.now().strftime("%Y-%m-%d %H:%M"), label, EMBEDDING_MODEL, k, n]
-                        + [f"{v:.3f}" for v in values])
+                        + [f"{v:.3f}" for v in values] + [max_per_paper or "none"])
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", required=True, help="short name for this experiment, e.g. baseline")
     parser.add_argument("--k", type=int, default=TOP_K, help="number of chunks to retrieve")
+    parser.add_argument("--max-per-paper", type=int, default=MAX_PER_PAPER,
+                        help="max chunks per paper (0 = no limit; default from config.py)")
     args = parser.parse_args()
 
     questions = load_eval_set()
@@ -116,7 +133,7 @@ def main():
     print(f"{len(questions)} questions loaded: {len(answerable)} answerable, "
           f"{len(questions) - len(answerable)} unanswerable (skipped here, used in Step 6.4).\n")
 
-    results = evaluate(answerable, args.k)
+    results = evaluate(answerable, args.k, args.max_per_paper)
 
     # Per-question details
     for r in results:
@@ -126,12 +143,13 @@ def main():
             print(f"         not found: {', '.join(r['missed'])}")
 
     metrics = summarize(results, args.k)
-    print(f"\nResults for '{args.label}' (k={args.k}, {len(results)} questions):")
+    print(f"\nResults for '{args.label}' (k={args.k}, max per paper: "
+          f"{args.max_per_paper or 'no limit'}, {len(results)} questions):")
     for name, value in metrics.items():
         shown = f"{value:.2f}" if name == "papers_per_query" else f"{value:.1%}" if name != "mrr" else f"{value:.3f}"
         print(f"  {name:<17} {shown}")
 
-    log_experiment(args.label, args.k, len(results), metrics)
+    log_experiment(args.label, args.k, len(results), metrics, args.max_per_paper)
     print(f"\nLogged to {LOG_PATH.relative_to(PROJECT_ROOT)}")
 
 
