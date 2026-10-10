@@ -1,0 +1,2 @@
+date,label,embedding_model,k,questions,hit@3,hit@k,mrr,recall,papers_per_query
+2026-10-10 11:12,baseline,BAAI/bge-small-en-v1.5,6,23,0.870,0.913,0.808,0.809,2.696
