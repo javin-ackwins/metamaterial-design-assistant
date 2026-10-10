@@ -7,3 +7,4 @@ date,label,embedding_model,k,questions,hit@3,hit@k,mrr,recall,papers_per_query,m
 2026-10-10 13:12,max2_v2,BAAI/bge-small-en-v1.5,6,23,0.913,0.957,0.851,0.874,4.174,2
 2026-10-10 14:59,cleaning_v2,BAAI/bge-small-en-v1.5,6,23,0.913,0.957,0.828,0.865,4.043,2
 2026-10-10 15:42,bge_base,BAAI/bge-base-en-v1.5,6,23,0.913,0.957,0.830,0.887,4.304,2
+2026-10-10 19:37,pymupdf,BAAI/bge-base-en-v1.5,6,23,1.000,1.000,0.942,0.917,4.261,2

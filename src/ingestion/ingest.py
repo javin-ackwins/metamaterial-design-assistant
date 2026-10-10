@@ -15,6 +15,9 @@ Updated in Step 6.3:
   - headers that contain changing page numbers are now detected
   - words broken by lost ligatures ("frst" -> "first") are repaired
   - near-duplicate chunks within a paper are removed
+  - text is read with PyMuPDF, which keeps the spaces between words
+    (pypdf merged words in some PDFs: "dimensionalphononiccrystals")
+  - square-root bars stored as ligature glyphs ("ffiffiffi") are removed
 """
 
 import csv
@@ -40,6 +43,7 @@ OUTPUT_PATH = OUTPUT_DIR / "chunks.jsonl"
 # ---------------------------------------------------------------------------
 # Settings you can tune later (Step 6 - evaluation)
 # ---------------------------------------------------------------------------
+PDF_READER = "pymupdf"  # "pymupdf" (keeps word spacing) or "pypdf" (original reader)
 CHUNK_SIZE = 1000      # max characters per chunk (~150-200 words)
 CHUNK_OVERLAP = 200    # characters shared between neighbouring chunks
 MIN_PAGE_CHARS = 100   # pages with less text than this are skipped
@@ -87,12 +91,20 @@ def load_catalog(path):
 # ---------------------------------------------------------------------------
 def load_pages(pdf_path):
     """Return a list with the raw text of every page."""
+    if PDF_READER == "pymupdf":
+        import pymupdf  # pip install pymupdf
+        with pymupdf.open(pdf_path) as doc:
+            return [page.get_text() for page in doc]
     reader = PdfReader(pdf_path)
     return [page.extract_text() or "" for page in reader.pages]
 
 
 def normalize(text):
     """Fix ligatures (e.g. 'ﬁ' -> 'fi') and remove invisible soft hyphens."""
+    # Some PDFs draw the bar of a square root with repeated ligature glyphs
+    # ("ﬃﬃﬃ"). Real words never contain two ligatures in a row, so remove
+    # these runs before they turn into "ffiffiffi" below.
+    text = re.sub(r"[\ufb00-\ufb06]{2,}", " ", text)
     text = unicodedata.normalize("NFKC", text)
     return text.replace("\u00ad", "")
 
@@ -108,7 +120,8 @@ def drop_references(pages):
     for i in range(start, len(pages)):
         lines = pages[i].splitlines()
         for j, line in enumerate(lines):
-            if REFERENCE_HEADING.match(line):
+            # Also catch letter-spaced headings like "R E F E R E N C E S"
+            if REFERENCE_HEADING.match(line) or REFERENCE_HEADING.match(line.replace(" ", "")):
                 return pages[:i] + ["\n".join(lines[:j])], True
     return pages, False
 
