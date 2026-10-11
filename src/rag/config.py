@@ -17,8 +17,8 @@ QUERY_PROMPT = "Represent this sentence for searching relevant passages: "
 
 # LLM used to write answers (Step 5 onwards).
 # Use the exact model name that worked for you in Step 1 (test_llm.py).
-LLM_MODEL = "gemini-3.8-flash"
-
+LLM_MODEL = "gemini-3.5-flash-lite"
+JUDGE_MODEL = "gemini-3.5-flash-lite"
 # How many chunks the LLM reads for each question
 TOP_K = 6
 

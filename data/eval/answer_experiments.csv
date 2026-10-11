@@ -1,0 +1,3 @@
+date,label,llm,judge,embedding_model,k,max_per_paper,questions,correctness,fully_correct,faithfulness,fully_faithful,cites_sources,false_refusals,correct_refusals
+2026-10-11 09:08,answers_max2,gemini-3.5-flash-lite,gemini-3.5-flash-lite,BAAI/bge-base-en-v1.5,6,2,28,0.765,0.647,1.000,1.000,0.941,0.261,1.000
+2026-10-11 09:54,answers_max1,gemini-3.5-flash-lite,gemini-3.5-flash-lite,BAAI/bge-base-en-v1.5,6,1,28,0.719,0.625,0.938,0.938,0.938,0.304,1.000

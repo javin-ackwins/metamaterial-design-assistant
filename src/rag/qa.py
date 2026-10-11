@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from src.rag.config import LLM_MODEL, PROJECT_ROOT, TOP_K
+from src.rag.config import LLM_MODEL, MAX_PER_PAPER, PROJECT_ROOT, TOP_K
 from src.rag.retriever import search
 
 load_dotenv(PROJECT_ROOT / ".env")   # reads GOOGLE_API_KEY
@@ -25,14 +25,18 @@ load_dotenv(PROJECT_ROOT / ".env")   # reads GOOGLE_API_KEY
 # ---------------------------------------------------------------------------
 # The prompt: instructions (system) + question and excerpts (human)
 # ---------------------------------------------------------------------------
-SYSTEM_PROMPT = """You are a research assistant for vibration metamaterials, \
+# The exact sentence the LLM must use when the papers don't contain the answer.
+# Step 6.4 uses it to detect refusals.
+REFUSAL = "I could not find this in the provided papers."
+
+SYSTEM_PROMPT = f"""You are a research assistant for vibration metamaterials, \
 phononic crystals and inertial amplification.
 
 Rules:
 - Answer ONLY using the numbered excerpts provided. Do not use outside knowledge.
 - After every claim, cite the excerpt(s) it came from, like [1] or [2][4].
 - If the excerpts do not contain the answer, reply exactly:
-  "I could not find this in the provided papers."
+  "{REFUSAL}"
 - Never invent numbers, equations, or results that are not in the excerpts.
 - Excerpts come from PDFs, so some equations may be garbled. Ignore garbled parts.
 - Be clear and concise: 1-3 short paragraphs."""
@@ -96,9 +100,9 @@ def call_llm(inputs, retries=3):
 # ---------------------------------------------------------------------------
 # Main function: reused by the agent (Step 8) and the API (Step 9)
 # ---------------------------------------------------------------------------
-def answer(question, k=TOP_K):
+def answer(question, k=TOP_K, max_per_paper=MAX_PER_PAPER):
     """Answer a question from the papers. Returns the answer and its sources."""
-    hits = search(question, k=k)
+    hits = search(question, k=k, max_per_paper=max_per_paper)
     text = call_llm({"context": format_context(hits), "question": question})
 
     # Which excerpts did the answer actually cite? e.g. "[2]" or "[2][4]"
@@ -115,10 +119,13 @@ def answer(question, k=TOP_K):
             "page": h["page"],
             "score": h["score"],
             "cited": i in cited,
+            "source": h["source"],
+            "text": h["text"],
         }
         for i, h in enumerate(hits, start=1)
     ]
-    return {"question": question, "answer": text, "sources": sources}
+    refused = REFUSAL.lower().rstrip(".") in text.lower()
+    return {"question": question, "answer": text, "sources": sources, "refused": refused}
 
 
 if __name__ == "__main__":
