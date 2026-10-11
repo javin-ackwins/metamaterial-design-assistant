@@ -91,7 +91,7 @@ class LatticeDesignProblem(ElementwiseProblem):
 
 ASSUMPTIONS = (
     "1D lumped-parameter model. Inertial amplification designs assume rigid levers; "
-    "joint stiffness k_a strongly weakens the effect (Banerjee et al. 2021, Sec. 3.4), "
+    "joint stiffness k_a strongly weakens the effect (Banerjee et al., 2021, p. 7), "
     "so pass a realistic k_a for practical designs."
 )
 

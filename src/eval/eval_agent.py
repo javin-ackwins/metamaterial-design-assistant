@@ -42,15 +42,20 @@ def numbers_in(text):
     return [float(n) for n in NUMBER.findall(text)]
 
 
-def is_supported(value, supported, rel_tol=0.01):
+def is_supported(text_value, supported, rel_tol=0.01):
     """A reported number is supported if it matches a known number, allowing for
-    rounding and for fractions shown as percentages (0.343 -> 34.3%)."""
+    rounding to the decimals shown (0.02064 -> 0.021) and for fractions shown as
+    percentages (0.343 -> 34.3%)."""
+    value = float(text_value)
     if value.is_integer() and 0 <= value <= 9:
         return True                    # small integers (counts, '1D', list numbers)
-    for candidate in (value, value / 100):
-        for s in supported:
-            if abs(candidate - s) <= rel_tol * max(abs(s), 1e-12):
-                return True
+    decimals = len(text_value.split(".")[1]) if "." in text_value else 0
+    half_step = 0.5 * 10 ** -decimals + 1e-12
+    for s in supported:
+        if abs(value - s) <= max(rel_tol * abs(s), half_step):
+            return True
+        if abs(value / 100 - s) <= half_step / 100:      # shown as a percentage
+            return True
     return False
 
 
@@ -92,7 +97,7 @@ def evaluate_case(case):
     for call in result["tool_calls"]:
         supported += numbers_in(json.dumps(call["result"]) if not isinstance(call["result"], str)
                                 else call["result"])
-    answer_numbers = numbers_in(result["answer"])
+    answer_numbers = NUMBER.findall(result["answer"])   # keep as text to see the rounding
     unsupported = [n for n in answer_numbers if not is_supported(n, supported)]
 
     asked = None

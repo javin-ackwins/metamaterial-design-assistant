@@ -1,2 +1,3 @@
 date,label,llm,cases,tool_choice,arguments,number_fidelity,clarification,avg_tool_calls,avg_seconds
 2026-10-11 17:41,agent_v1,gemini-3.5-flash-lite,15,0.800,1.000,0.996,0.000,1.467,5.140
+2026-10-11 18:28,agent_v2,gemini-3.5-flash-lite,15,0.733,1.000,0.993,0.000,1.533,5.873
