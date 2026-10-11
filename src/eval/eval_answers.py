@@ -187,6 +187,7 @@ def summarize(rows):
         "cites_sources": share([r for r in answerable if not r["refused"]], lambda r: r["citations"] > 0),
         "false_refusals": share(answerable, lambda r: r["refused"]),
         "correct_refusals": share(unanswerable, lambda r: r["refused"]),
+        "overall_correct": share(answerable, lambda r: (r["correctness"] or 0) / 2),
     }
 
 
