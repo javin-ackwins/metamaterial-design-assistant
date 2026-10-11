@@ -37,8 +37,9 @@ phononic crystals and inertial amplification. You have four tools:
 - compare_mechanisms: compare local resonance and inertial amplification for a target range.
 
 Rules:
-1. Statements about the literature must come from search_papers results. Cite them as
-   (first author et al., year, p. N) using the excerpt headers. Never cite from memory.
+1. Statements about the literature must come from search_papers results. Cite them
+   exactly as each excerpt is labelled, e.g. (Banerjee et al., 2021, p. 1). Never use
+   numbered citations like [1], and never cite from memory.
 2. Every number you report (frequencies, masses, gap widths) must come from a tool result.
    Never calculate band gaps yourself.
 3. If a calculation needs values the user did not give, either ask for them or say clearly
@@ -48,7 +49,8 @@ Rules:
 6. If the papers do not cover a question, say so instead of guessing.
 7. Be concise. Always give units (Hz, kg, N/m).
 8. Write units and symbols as plain text (for example: m_r = 0.5 kg, 3.1 Hz). Do not use LaTeX.
-9. Explanations of why something happens must come from search_papers results. If you add your own interpretation, label it clearly as an interpretation."""
+9. Explanations of why something happens must come from search_papers results. If you add
+   your own interpretation, label it clearly as an interpretation."""
 
 
 def call_with_retry(call, retries=3):

@@ -56,16 +56,21 @@ def search_papers(query: str) -> str:
     inertial amplification, band-gap optimization and machine learning for metamaterial
     design. Use it for questions about theory, mechanisms, published results, methods or
     comparisons from the literature. Returns numbered excerpts with paper title, authors,
-    year and page; cite them as [1], [2], ... in the answer. Do not use it for numerical
-    calculations: use compute_band_structure or design_lattice for those."""
-    from src.rag.qa import format_context      # imported here: loads the embedding model
+    year and page. Each excerpt starts with its citation, e.g. (Banerjee et al., 2021, p. 1):
+    copy that citation exactly. Do not use it for numerical calculations: use
+    compute_band_structure or design_lattice for those."""
+    from src.rag.qa import short_authors       # imported here: loads the embedding model
     from src.rag.retriever import search
     from src.rag.config import TOP_K
 
     hits = search(query, k=TOP_K)
     if not hits:
         return "No relevant excerpts found."
-    return format_context(hits)
+    # Label each excerpt with a ready-made citation instead of a number like [1],
+    # so the agent cites (author, year, page), which the user can actually look up.
+    blocks = [f"Excerpt from ({short_authors(h['authors'])}, {h['year']}, p. {h['page']}), "
+              f"\"{h['title']}\":\n{h['text']}" for h in hits]
+    return "\n\n".join(blocks)
 
 
 # ---------------------------------------------------------------------------

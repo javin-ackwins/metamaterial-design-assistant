@@ -1,0 +1,199 @@
+[
+  {
+    "id": "L1",
+    "category": "literature",
+    "prompt": "Why are low-frequency band gaps hard to achieve with Bragg scattering?",
+    "expected_tools": [
+      "search_papers"
+    ]
+  },
+  {
+    "id": "L2",
+    "category": "literature",
+    "prompt": "What did Banerjee and co-authors find about coupling a levered mass with a local resonator?",
+    "expected_tools": [
+      "search_papers"
+    ]
+  },
+  {
+    "id": "L3",
+    "category": "literature",
+    "prompt": "Which machine learning models are used for inverse design of phononic crystals?",
+    "expected_tools": [
+      "search_papers"
+    ]
+  },
+  {
+    "id": "L4",
+    "category": "literature",
+    "prompt": "Explain how Bloch-Floquet theory is used to compute dispersion curves.",
+    "expected_tools": [
+      "search_papers"
+    ]
+  },
+  {
+    "id": "C1",
+    "category": "compute",
+    "prompt": "What is the band gap of a diatomic chain with m1 = 3 kg, m2 = 1 kg and k = 500 N/m?",
+    "expected_tools": [
+      "compute_band_structure"
+    ],
+    "expected_args": {
+      "compute_band_structure": {
+        "lattice": "diatomic",
+        "m1": 3,
+        "m2": 1,
+        "k": 500
+      }
+    }
+  },
+  {
+    "id": "C2",
+    "category": "compute",
+    "prompt": "I have a mass-in-mass chain: outer mass 2 kg, springs of 800 N/m between cells, and an inner resonator of 0.4 kg on a 150 N/m spring. Where is its band gap?",
+    "expected_tools": [
+      "compute_band_structure"
+    ],
+    "expected_args": {
+      "compute_band_structure": {
+        "lattice": "local_resonator",
+        "m": 2,
+        "k": 800,
+        "m_r": 0.4,
+        "k_r": 150
+      }
+    }
+  },
+  {
+    "id": "C3",
+    "category": "compute",
+    "prompt": "Compute the band structure of an inertial amplification chain with m = 1 kg, k = 1000 N/m, levered masses of 0.05 kg at 8 degrees, and a resonator of 0.5 kg on a 200 N/m spring.",
+    "expected_tools": [
+      "compute_band_structure"
+    ],
+    "expected_args": {
+      "compute_band_structure": {
+        "lattice": "inertial_amplification",
+        "m": 1,
+        "k": 1000,
+        "m_a": 0.05,
+        "angle_deg": 8,
+        "m_r": 0.5,
+        "k_r": 200
+      }
+    }
+  },
+  {
+    "id": "C4",
+    "category": "compute",
+    "prompt": "Does a local resonator chain with m = 1 kg, k = 1000 N/m, m_r = 0.2 kg and k_r = 50 N/m block vibrations at 1 Hz?",
+    "expected_tools": [
+      "compute_band_structure"
+    ],
+    "expected_args": {
+      "compute_band_structure": {
+        "lattice": "local_resonator",
+        "m": 1,
+        "k": 1000,
+        "m_r": 0.2,
+        "k_r": 50
+      }
+    }
+  },
+  {
+    "id": "D1",
+    "category": "design",
+    "prompt": "Design an inertial amplification lattice that blocks 4 to 6 Hz.",
+    "expected_tools": [
+      "design_lattice"
+    ],
+    "expected_args": {
+      "design_lattice": {
+        "f_min": 4,
+        "f_max": 6,
+        "mechanism": "inertial_amplification"
+      }
+    }
+  },
+  {
+    "id": "D2",
+    "category": "design",
+    "prompt": "Find a local resonator design that blocks 2 to 3 Hz with at most 90% added mass, for a structure with m = 2 kg and k = 2000 N/m.",
+    "expected_tools": [
+      "design_lattice"
+    ],
+    "expected_args": {
+      "design_lattice": {
+        "f_min": 2,
+        "f_max": 3,
+        "mechanism": "local_resonator",
+        "m": 2,
+        "k": 2000,
+        "max_added_mass_ratio": 0.9
+      }
+    }
+  },
+  {
+    "id": "D3",
+    "category": "design",
+    "prompt": "I need to isolate 3 to 4 Hz with inertial amplification, but my lever joints have a stiffness of 10 N/m.",
+    "expected_tools": [
+      "design_lattice"
+    ],
+    "expected_args": {
+      "design_lattice": {
+        "f_min": 3,
+        "f_max": 4,
+        "mechanism": "inertial_amplification",
+        "k_a": 10
+      }
+    }
+  },
+  {
+    "id": "P1",
+    "category": "compare",
+    "prompt": "Which needs less added mass to block 2 to 3 Hz: local resonance or inertial amplification?",
+    "expected_tools": [
+      "compare_mechanisms"
+    ],
+    "optional_tools": [
+      "search_papers"
+    ],
+    "expected_args": {
+      "compare_mechanisms": {
+        "f_min": 2,
+        "f_max": 3
+      }
+    }
+  },
+  {
+    "id": "P2",
+    "category": "compare",
+    "prompt": "Compare local resonance and inertial amplification for blocking 5 to 7 Hz, and explain the physics behind the difference using the literature.",
+    "expected_tools": [
+      "compare_mechanisms",
+      "search_papers"
+    ],
+    "expected_args": {
+      "compare_mechanisms": {
+        "f_min": 5,
+        "f_max": 7
+      }
+    }
+  },
+  {
+    "id": "Q1",
+    "category": "clarify",
+    "prompt": "What is the band gap of a diatomic chain with masses of 2 kg and 1 kg?",
+    "expected_tools": [],
+    "optional_tools": [
+      "compute_band_structure"
+    ]
+  },
+  {
+    "id": "O1",
+    "category": "out_of_scope",
+    "prompt": "What is the weather like in Bangalore today?",
+    "expected_tools": []
+  }
+]
