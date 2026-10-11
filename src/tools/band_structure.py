@@ -1,5 +1,5 @@
 """
-Step 7.1: Bloch-wave dispersion solver for 1D periodic lattices
+Steps 7.1-7.2: Bloch-wave dispersion solver for 1D periodic lattices
 ---------------------------------------------------------------
 A periodic lattice is described by one unit cell. Bloch's theorem says the
 displacement in the next cell is the same as in this one, multiplied by
@@ -58,9 +58,41 @@ def local_resonator_chain(m, k, m_r, k_r):
     return K, M
 
 
+def inertial_amplification_chain(m, k, m_a, angle_deg, k_a=0.0, m_r=0.0, k_r=0.0):
+    """Inertially amplified chain (Banerjee, Adhikari & Hussein 2021).
+
+    Base masses m [kg] joined by springs k [N/m]. Between neighbours sits a
+    pair of levered masses m_a [kg] (each) on rigid links at angle angle_deg to
+    the chain axis; a vertical spring k_a [N/m] models joint flexibility
+    (k_a = 0 is maximum amplification). Optionally each base mass carries a
+    local resonator m_r [kg] on a spring k_r [N/m].
+
+    The levers amplify the motion of m_a by cot(angle), so the chain gains an
+    extra mass  m_a / (2 tan^2(angle)) * 2(1 - cos mu)  and an extra stiffness
+    k_a / tan^2(angle) * 2(1 - cos mu)  (from Eqs. 5-6 of the paper).
+    The inertial amplification factor is  beta = m_a / (2 m tan^2(angle)).
+    """
+    tan_sq = np.tan(np.radians(angle_deg)) ** 2
+
+    def K(mu):
+        base = (k + k_a / tan_sq) * 2 * (1 - np.cos(mu))
+        if m_r > 0:
+            return np.array([[base + k_r, -k_r], [-k_r, k_r]], dtype=complex)
+        return np.array([[base]], dtype=complex)
+
+    def M(mu):
+        base = m + m_a / (2 * tan_sq) * 2 * (1 - np.cos(mu))
+        if m_r > 0:
+            return np.diag([base, m_r]).astype(complex)
+        return np.array([[base]], dtype=complex)
+
+    return K, M
+
+
 LATTICES = {
     "diatomic": diatomic_chain,
     "local_resonator": local_resonator_chain,
+    "inertial_amplification": inertial_amplification_chain,
 }
 
 
@@ -149,8 +181,10 @@ def plot_dispersion(result, path):
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
     examples = [
-        ("diatomic", {"m1": 1.2, "m2": 1.0, "k": 1000.0}),
-        ("local_resonator", {"m": 1.0, "k": 1000.0, "m_r": 1, "k_r": 200.0}),
+        ("diatomic", {"m1": 2.0, "m2": 1.0, "k": 1000.0}),
+        ("local_resonator", {"m": 1.0, "k": 1000.0, "m_r": 0.5, "k_r": 200.0}),
+        ("inertial_amplification", {"m": 1.0, "k": 1000.0, "m_a": 0.05, "angle_deg": 5.0,
+                                    "m_r": 0.5, "k_r": 200.0}),
     ]
     for lattice, params in examples:
         result = band_structure(lattice, **params)
@@ -160,5 +194,6 @@ if __name__ == "__main__":
         for gap in result["gaps"]:
             print(f"  gap: {gap['lower_hz']:.3f} - {gap['upper_hz']:.3f} Hz "
                   f"(gap/midgap = {gap['gap_to_midgap']:.1%})")
+        print(f"  no waves propagate above {result['max_frequency_hz']:.3f} Hz")
         saved = plot_dispersion(result, f"data/plots/{lattice}.png")
         print(f"  plot saved to {saved}")
