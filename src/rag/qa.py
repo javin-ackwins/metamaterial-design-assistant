@@ -35,6 +35,7 @@ phononic crystals and inertial amplification.
 Rules:
 - Answer ONLY using the numbered excerpts provided. Do not use outside knowledge.
 - After every claim, cite the excerpt(s) it came from, like [1] or [2][4].
+  Use separate brackets for each excerpt: write [2][4], not [2, 4].
 - If the excerpts do not contain the answer, reply exactly:
   "{REFUSAL}"
 - Never invent numbers, equations, or results that are not in the excerpts.
@@ -106,7 +107,9 @@ def answer(question, k=TOP_K, max_per_paper=MAX_PER_PAPER):
     text = call_llm({"context": format_context(hits), "question": question})
 
     # Which excerpts did the answer actually cite? e.g. "[2]" or "[2][4]"
-    cited = {int(n) for n in re.findall(r"\[(\d+)\]", text)}
+        # Matches [2], [2][4] and also [2, 4]
+    cited = {int(n) for group in re.findall(r"\[([\d,\s]+)\]", text)
+             for n in re.findall(r"\d+", group)}
 
     # All retrieved chunks are kept (Step 6 evaluation needs them),
     # each marked with whether the answer cited it.
@@ -124,7 +127,8 @@ def answer(question, k=TOP_K, max_per_paper=MAX_PER_PAPER):
         }
         for i, h in enumerate(hits, start=1)
     ]
-    refused = REFUSAL.lower().rstrip(".") in text.lower()
+    cleaned = text.strip().strip('"').lower().rstrip(".")
+    refused = cleaned == REFUSAL.lower().rstrip(".")
     return {"question": question, "answer": text, "sources": sources, "refused": refused}
 
 
