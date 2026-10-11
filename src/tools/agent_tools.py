@@ -58,7 +58,8 @@ def search_papers(query: str) -> str:
     comparisons from the literature. Returns numbered excerpts with paper title, authors,
     year and page. Each excerpt starts with its citation, e.g. (Banerjee et al., 2021, p. 1):
     copy that citation exactly. Do not use it for numerical calculations: use
-    compute_band_structure or design_lattice for those."""
+    compute_band_structure or design_lattice for those. Do not call it just to add
+    background to a calculation or design result unless the user asked for an explanation."""
     from src.rag.qa import short_authors       # imported here: loads the embedding model
     from src.rag.retriever import search
     from src.rag.config import TOP_K
@@ -108,7 +109,8 @@ def compute_band_structure(lattice: str, save_plot: bool = False, **values) -> d
     missing = [name for name in REQUIRED[lattice] if name not in params]
     if missing:
         return {"error": f"Missing parameters for '{lattice}': {', '.join(missing)}. "
-                         f"Required: {', '.join(REQUIRED[lattice])}."}
+                        f"Required: {', '.join(REQUIRED[lattice])}. Do not assume these "
+                        f"values: ask the user for them."}
     if any(v < 0 for v in params.values()) or any(params[n] <= 0 for n in REQUIRED[lattice]):
         return {"error": "Masses, stiffnesses and angle must be positive numbers."}
 
