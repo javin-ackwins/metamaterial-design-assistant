@@ -30,6 +30,10 @@ RUN pip install --no-cache-dir \
 ARG EMBEDDING_MODEL=BAAI/bge-base-en-v1.5
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${EMBEDDING_MODEL}')"
 
+# The model is now inside the image: never contact the Hugging Face hub at run time
+# (faster start, works offline, no "unauthenticated requests" warning)
+ENV HF_HUB_OFFLINE=1
+
 # 3. Application code (copied last: code changes don't invalidate the layers above)
 COPY src/ src/
 

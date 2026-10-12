@@ -1,5 +1,6 @@
-# Step 9.2: run the API container with one command:
+# Steps 9.2 and 10.1: run the API and the chat UI with one command:
 #     docker compose up --build
+# API docs: http://localhost:8000/docs     Chat UI: http://localhost:8501
 services:
   api:
     build: .
@@ -10,4 +11,18 @@ services:
       - .env                   # GOOGLE_API_KEY, read at run time (never baked into the image)
     volumes:
       - ./chroma_db:/app/chroma_db     # the vector database built in Step 4
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    image: metamaterial-design-assistant-ui
+    ports:
+      - "8501:8501"
+    environment:
+      - API_URL=http://api:8000        # containers reach each other by service name
+    depends_on:
+      api:
+        condition: service_healthy     # wait until the API's health check passes
     restart: unless-stopped
