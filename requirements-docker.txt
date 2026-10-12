@@ -1,0 +1,19 @@
+# Runtime dependencies for the API container (Step 9.2).
+# Only what the API needs: PDF ingestion (pymupdf) and testing (pytest) are
+# left out, because they run on your machine, not in the container.
+#
+# Pin these to the versions in your requirements.txt (see the guide) so the
+# container uses exactly the versions you tested with.
+fastapi==0.143.0
+uvicorn==0.54.0
+python-dotenv==1.2.4
+pydantic==2.13.5
+langchain-core==1.6.7
+langchain-google-genai==4.4.0
+chromadb==1.5.9
+sentence-transformers==6.1.0
+torch==2.14.1
+numpy==2.5.3
+scipy==1.18.1
+matplotlib==3.11.2
+pymoo==0.6.2

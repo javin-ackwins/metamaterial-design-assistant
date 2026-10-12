@@ -1,0 +1,12 @@
+# Files Docker should NOT send into the image build
+.venv/
+.env
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+chroma_db/
+data/
+notebooks/
+tests/
+*.md
