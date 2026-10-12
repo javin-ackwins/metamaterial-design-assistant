@@ -99,7 +99,11 @@ def evaluate_case(case):
                                 else call["result"])
     answer_numbers = NUMBER.findall(result["answer"])   # keep as text to see the rounding
     unsupported = [n for n in answer_numbers if not is_supported(n, supported)]
-
+           # Keep only citations from literature searches (the excerpt text is copyrighted)
+    for call in result["tool_calls"]:
+        if call["tool"] == "search_papers" and isinstance(call["result"], str):
+            call["result"] = {"citations": [line.rstrip(":") for line in call["result"].splitlines()
+                                            if line.startswith("Excerpt from (")]}
     asked = None
     if case["category"] == "clarify":
         asked = "?" in result["answer"]
